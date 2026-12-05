@@ -74,7 +74,7 @@ Every moment a planet (or the ascendant) crosses a multiple of `size` degrees, h
 
 ## Limits and security
 
-- **Authentication**: bearer token compared in constant time. No token → no calculation. The service should also not be reachable from the internet (Render **Private Service**, or a firewall).
+- **Authentication**: bearer token compared in constant time. No token → no calculation. Best kept off the internet (a Render **Private Service**, or a firewall); where it has a public address (Render's free plan), the token is the only lock, so make it long. `/healthz` and `/source` need no token and calculate nothing.
 - **Bounded work**: sweph blocks the event loop, so each request has a cost cap. At most 5,000 instants, 20,000 positions, 8 quantities, 16 searches, 400 changes and 400 days per request, and a budget of 120,000 sky evaluations. Anything larger is refused with `422` before it can hog the process. Julian days must fall between the years 1000 and 3000.
 - **Input is validated strictly** (types, ranges, body names). Bodies over 256 KB, wrong content types and bad JSON are rejected. Errors never include stack traces. Request logs contain method, path, status and duration only, never payloads.
 - **Stateless**: no database, no files written. Run as many instances as you need behind any load balancer.
@@ -85,4 +85,7 @@ AGPL-3.0-or-later (see `LICENSE`), because Swiss Ephemeris is AGPL. If you run a
 
 ## Deploy (Render)
 
-Private Service, same region as the app. Build `npm ci`, start `npm start`, Node 24+, `NODE_ENV=production`, `EPHEMERIS_TOKEN` (a long random secret), `SOURCE_URL`. Then give the web service `EPHEMERIS_URL=http://<internal-host>:<port>` and the same token. `GET /healthz` is the health check path.
+Same region as the app. Build `npm ci`, start `npm start`, Node 24+, `NODE_ENV=production`, `EPHEMERIS_TOKEN` (a long random secret), `SOURCE_URL`. `GET /healthz` is the health check path.
+
+- **Private Service** (paid): give the web service `EPHEMERIS_URL=http://<internal-host>:<port>` and the same token.
+- **Web Service on the Free instance type** (what Nakatha uses since Dec 2026): give the web service `EPHEMERIS_URL=https://<service>.onrender.com` and the same token. A free service sleeps after 15 minutes without requests, so the caller must ask `/healthz` more often than that (Nakatha's web server does, every 10 minutes).
